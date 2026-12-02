@@ -21,6 +21,8 @@ public class PlayerTestControls : MonoBehaviour
     private bool cursorCaptured;
     private bool isFlying;
 
+    internal bool ViewTransitionActive { get; set; }
+
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
@@ -39,40 +41,35 @@ public class PlayerTestControls : MonoBehaviour
         SetCursorCaptured(true);
     }
 
-    // Update runs once each frame. Each task has its own method below.
     private void Update()
     {
-        CheckEscapeKey();
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+        {
+            SetCursorCaptured(!cursorCaptured);
+        }
+
+        if (ViewTransitionActive)
+        {
+            return;
+        }
 
         bool canControlPlayer = Application.isFocused && cursorCaptured &&
             Cursor.lockState == CursorLockMode.Locked;
+        if (!canControlPlayer)
+        {
+            MovePlayer(Vector3.zero);
+            return;
+        }
 
-        Keyboard keyboard = canControlPlayer ? Keyboard.current : null;
         if (keyboard != null && keyboard.fKey.wasPressedThisFrame)
         {
             isFlying = !isFlying;
             verticalSpeed = 0f;
         }
 
-        if (canControlPlayer)
-        {
-            RotateCamera(keyboard);
-        }
-
-        MovePlayer(keyboard);
-    }
-
-    private void CheckEscapeKey()
-    {
-        if (Keyboard.current == null)
-        {
-            return;
-        }
-
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            SetCursorCaptured(!cursorCaptured);
-        }
+        RotateCamera(keyboard);
+        MovePlayer(ReadMovement(keyboard));
     }
 
     private void RotateCamera(Keyboard keyboard)
@@ -98,23 +95,29 @@ public class PlayerTestControls : MonoBehaviour
         return (positive ? 1f : 0f) - (negative ? 1f : 0f);
     }
 
-    private void MovePlayer(Keyboard keyboard)
+    private Vector3 ReadMovement(Keyboard keyboard)
     {
-        Vector3 input = Vector3.zero;
-
-        if (keyboard != null)
+        if (keyboard == null)
         {
-            input.x = Axis(keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed,
-                keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed);
-            input.z = Axis(keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed,
-                keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed);
-            if (isFlying)
-            {
-                input.y = Axis(keyboard.spaceKey.isPressed,
-                    keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
-            }
+            return Vector3.zero;
         }
 
+        Vector3 input = Vector3.zero;
+        input.x = Axis(keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed,
+            keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed);
+        input.z = Axis(keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed,
+            keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed);
+        if (isFlying)
+        {
+            input.y = Axis(keyboard.spaceKey.isPressed,
+                keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
+        }
+
+        return input;
+    }
+
+    private void MovePlayer(Vector3 input)
+    {
         Vector3 direction = transform.TransformDirection(Vector3.ClampMagnitude(input, 1f));
         if (isFlying)
         {
@@ -153,14 +156,7 @@ public class PlayerTestControls : MonoBehaviour
     private void SetCursorCaptured(bool captured)
     {
         cursorCaptured = captured;
-        if (captured)
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-        }
-        else
-        {
-            Cursor.lockState = CursorLockMode.None;
-        }
+        Cursor.lockState = captured ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !captured;
     }
 }

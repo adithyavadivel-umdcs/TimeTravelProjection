@@ -29,6 +29,7 @@ public class TimeTravelManager : MonoBehaviour
 
     [SerializeField] private Renderer sharedFloorRenderer;
     [SerializeField] private bool pastHasOwnGround;
+    private TimeTravelTransition transition;
 
     // SerializeField makes a private variable editable in the Unity Inspector.
     [SerializeField] private TimelineWorld[] timelines =
@@ -41,8 +42,7 @@ public class TimeTravelManager : MonoBehaviour
     // Other scripts can read these properties, but only this manager can change them.
     public TimelineId CurrentTimeline { get; private set; } = TimelineId.Past;
     public bool IsInitialized { get; private set; }
-    // Other components subscribe to this notification when they need timeline updates.
-    // Action<TimelineId> means each listener receives the new timeline name.
+    // Objects that react to time travel listen for this event.
     public event Action<TimelineId> TimelineChanged;
 
     // Unity calls Start once when this component first begins running.
@@ -58,12 +58,7 @@ public class TimeTravelManager : MonoBehaviour
     // Unity calls Update once every frame. Check whether T was pressed this frame.
     private void Update()
     {
-        if (Keyboard.current == null)
-        {
-            return;
-        }
-
-        if (Keyboard.current.tKey.wasPressedThisFrame)
+        if (Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame)
         {
             SwitchToNextTimeline();
         }
@@ -71,21 +66,20 @@ public class TimeTravelManager : MonoBehaviour
 
     private void SwitchToNextTimeline()
     {
-        if (!ValidateConfiguration())
+        Camera camera = Camera.main;
+        if ((transition != null && transition.IsPlaying) || !ValidateConfiguration(camera))
         {
             return;
         }
 
         int currentIndex = FindTimelineIndex(CurrentTimeline);
-        int nextIndex = currentIndex + 1;
-
-        // After the final entry, start again at the first entry.
-        if (nextIndex >= timelines.Length)
+        int nextIndex = (currentIndex + 1) % timelines.Length;
+        if (transition == null)
         {
-            nextIndex = 0;
+            transition = gameObject.AddComponent<TimeTravelTransition>();
         }
 
-        SetTimeline(timelines[nextIndex].timeline);
+        transition.Play(camera, () => ActivateWorld(nextIndex));
     }
 
     private int FindTimelineIndex(TimelineId timeline)
@@ -104,7 +98,7 @@ public class TimeTravelManager : MonoBehaviour
 
     public bool SetTimeline(TimelineId timeline)
     {
-        if (!ValidateConfiguration())
+        if (!ValidateConfiguration(Camera.main))
         {
             return false;
         }
@@ -116,9 +110,28 @@ public class TimeTravelManager : MonoBehaviour
             return false;
         }
 
-        if (IsInitialized && CurrentTimeline == timeline)
+        if (transition != null)
         {
-            return true;
+            transition.Cancel();
+        }
+        ActivateWorld(targetIndex);
+        return true;
+    }
+
+    private void OnDisable()
+    {
+        if (transition != null)
+        {
+            transition.Cancel();
+        }
+    }
+
+    private void ActivateWorld(int targetIndex)
+    {
+        TimelineWorld world = timelines[targetIndex];
+        if (IsInitialized && CurrentTimeline == world.timeline)
+        {
+            return;
         }
 
         // Disable other worlds first so their renderers, colliders, and scripts stop together.
@@ -130,26 +143,22 @@ public class TimeTravelManager : MonoBehaviour
             }
         }
 
-        CurrentTimeline = timeline;
+        CurrentTimeline = world.timeline;
         if (sharedFloorRenderer != null)
         {
             // Keep the shared floor collider available during timeline transitions.
-            sharedFloorRenderer.enabled = timeline != TimelineId.Future &&
-                (timeline != TimelineId.Past || !pastHasOwnGround);
+            bool worldHasOwnGround = CurrentTimeline == TimelineId.Future ||
+                (CurrentTimeline == TimelineId.Past && pastHasOwnGround);
+            sharedFloorRenderer.enabled = !worldHasOwnGround;
         }
-        timelines[targetIndex].root.SetActive(true);
+        world.root.SetActive(true);
         IsInitialized = true;
         Debug.Log($"TimeTravelManager: Active timeline = {CurrentTimeline}.", this);
-        // Notify any components that are currently listening.
-        if (TimelineChanged != null)
-        {
-            TimelineChanged(CurrentTimeline);
-        }
-        return true;
+        TimelineChanged?.Invoke(CurrentTimeline);
     }
 
     // Check Inspector assignments before changing which world is active.
-    private bool ValidateConfiguration()
+    private bool ValidateConfiguration(Camera mainCamera)
     {
         if (timelines == null || timelines.Length < 2)
         {
@@ -167,7 +176,7 @@ public class TimeTravelManager : MonoBehaviour
 
             Transform root = timelines[i].root.transform;
             if (transform.IsChildOf(root) ||
-                (Camera.main != null && Camera.main.transform.IsChildOf(root)))
+                (mainCamera != null && mainCamera.transform.IsChildOf(root)))
             {
                 Debug.LogError("TimeTravelManager: Keep the manager and Main Camera outside all world roots.", this);
                 return false;

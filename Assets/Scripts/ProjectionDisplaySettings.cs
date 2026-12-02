@@ -52,16 +52,8 @@ public class ProjectionDisplaySettings : MonoBehaviour
     private void ApplyFrameRateSettings()
     {
         // VSync follows the monitor refresh rate. Otherwise use our own frame limit.
-        if (useVSync)
-        {
-            QualitySettings.vSyncCount = 1;
-            Application.targetFrameRate = -1;
-        }
-        else
-        {
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = Mathf.Max(1, frameRateLimit);
-        }
+        QualitySettings.vSyncCount = useVSync ? 1 : 0;
+        Application.targetFrameRate = useVSync ? -1 : Mathf.Max(1, frameRateLimit);
     }
 
     private void ApplyDisplaySettings()
@@ -107,12 +99,8 @@ public class ProjectionDisplaySettings : MonoBehaviour
         viewCamera.targetDisplay = displayIndex;
         if (displayIndex == 0)
         {
-            FullScreenMode mode = FullScreenMode.Windowed;
-            if (fullscreen && Array.IndexOf(arguments, "-projection-windowed") < 0)
-            {
-                mode = FullScreenMode.FullScreenWindow;
-            }
-
+            bool windowed = !fullscreen || Array.IndexOf(arguments, "-projection-windowed") >= 0;
+            FullScreenMode mode = windowed ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
             Screen.SetResolution(safeWidth, safeHeight, mode);
         }
 

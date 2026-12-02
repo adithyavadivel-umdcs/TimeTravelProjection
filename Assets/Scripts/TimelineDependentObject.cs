@@ -65,11 +65,11 @@ public class TimelineDependentObject : MonoBehaviour
         }
 
         TimelineState state = null;
-        for (int i = 0; i < states.Length; i++)
+        foreach (TimelineState entry in states)
         {
-            if (states[i].timeline == timeline)
+            if (entry.timeline == timeline)
             {
-                state = states[i];
+                state = entry;
                 break;
             }
         }
@@ -82,18 +82,15 @@ public class TimelineDependentObject : MonoBehaviour
 
         if (state.applyLocalTransform)
         {
-            target.transform.localPosition = state.localPosition;
-            target.transform.localRotation = Quaternion.Euler(state.localEulerAngles);
+            target.transform.SetLocalPositionAndRotation(
+                state.localPosition, Quaternion.Euler(state.localEulerAngles));
         }
 
         // SetActive controls child renderers, colliders, and behaviours together.
         // Individual collider.enabled settings are preserved.
         target.SetActive(true);
         // Run any additional responses assigned in the Inspector.
-        if (state.onApplied != null)
-        {
-            state.onApplied.Invoke();
-        }
+        state.onApplied?.Invoke();
     }
 
     private bool ValidateConfiguration()

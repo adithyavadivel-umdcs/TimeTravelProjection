@@ -55,13 +55,7 @@ public class TimelineConsequence : MonoBehaviour
         }
 
         bool interactionHappened = state.HasFlag(interactionKey);
-        if (interactionHappened)
-        {
-            target.SetActive(activeWhenRecorded);
-        }
-        else
-        {
-            target.SetActive(!activeWhenRecorded);
-        }
+        bool showTarget = interactionHappened == activeWhenRecorded;
+        target.SetActive(showTarget);
     }
 }

@@ -8,18 +8,13 @@ using UnityEngine;
 public class TimeTravelState : MonoBehaviour
 {
     // Each string is the key of an interaction that has already happened.
-    private List<string> flags = new List<string>();
+    private readonly HashSet<string> flags = new HashSet<string>();
     // Listeners receive the key whenever a new interaction is recorded.
     public event Action<string> FlagRecorded;
 
     public bool HasFlag(string key)
     {
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            return false;
-        }
-
-        return flags.Contains(key);
+        return !string.IsNullOrWhiteSpace(key) && flags.Contains(key);
     }
 
     public void RecordFlag(string key)
@@ -31,17 +26,12 @@ public class TimeTravelState : MonoBehaviour
         }
 
         // Do not record the same interaction twice.
-        if (flags.Contains(key))
+        if (!flags.Add(key))
         {
             return;
         }
 
-        flags.Add(key);
         Debug.Log($"TimeTravelState: Recorded '{key}'.", this);
-
-        if (FlagRecorded != null)
-        {
-            FlagRecorded(key);
-        }
+        FlagRecorded?.Invoke(key);
     }
 }
