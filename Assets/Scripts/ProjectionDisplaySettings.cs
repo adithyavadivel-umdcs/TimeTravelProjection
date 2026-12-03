@@ -39,9 +39,9 @@ public class ProjectionDisplaySettings : MonoBehaviour
 
         ApplyFrameRateSettings();
 
-        // UNITY_EDITOR is defined only when this code is compiled for the Editor.
-        // The standalone build compiles the other branch instead.
-#if UNITY_EDITOR
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // The browser owns the canvas size and fullscreen controls.
+#elif UNITY_EDITOR
         Debug.Log("ProjectionDisplaySettings: FOV and frame settings applied. " +
             "Fullscreen and physical display selection require a standalone build.", this);
 #else

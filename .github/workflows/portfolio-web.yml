@@ -1,0 +1,67 @@
+name: Publish Unity Portfolio Demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: unity-portfolio-web
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Check deployment credentials
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          PORTFOLIO_DEPLOY_TOKEN: ${{ secrets.PORTFOLIO_DEPLOY_TOKEN }}
+        run: |
+          if [[ -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ||
+                ( -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ) ||
+                -z "$PORTFOLIO_DEPLOY_TOKEN" ]]; then
+            echo "::error::Configure the Unity activation secrets and PORTFOLIO_DEPLOY_TOKEN described in the README."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Build the Unity WebGL player
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          buildMethod: WebPortfolioBuilder.Build
+          versioning: None
+
+      - name: Package the tested layout
+        run: |
+          cd "Builds/Web Portfolio"
+          for file in loader.js framework.js.unityweb data.unityweb wasm.unityweb; do
+            test -s "Build/Web Portfolio.$file"
+          done
+          zip -q -0 -r "$RUNNER_TEMP/portfolio-web.zip" Build
+
+      - name: Publish the WebGL build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload portfolio-web "$RUNNER_TEMP/portfolio-web.zip" --clobber
+          gh release edit portfolio-web --notes "Unity source commit: ${GITHUB_SHA}"
+
+      - name: Trigger the website deployment
+        env:
+          GH_TOKEN: ${{ secrets.PORTFOLIO_DEPLOY_TOKEN }}
+        run: gh workflow run deploy.yml --repo adithyavadivel-umdcs/PersonalWebsite --ref main

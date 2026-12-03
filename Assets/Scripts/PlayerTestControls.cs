@@ -38,12 +38,21 @@ public class PlayerTestControls : MonoBehaviour
 
     private void Start()
     {
+#if !UNITY_WEBGL || UNITY_EDITOR
         SetCursorCaptured(true);
+#endif
     }
 
     private void Update()
     {
         Keyboard keyboard = Keyboard.current;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+            Cursor.lockState != CursorLockMode.Locked)
+        {
+            SetCursorCaptured(true);
+        }
+#endif
         if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
         {
             SetCursorCaptured(!cursorCaptured);

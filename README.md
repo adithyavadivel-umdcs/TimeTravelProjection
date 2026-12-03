@@ -71,3 +71,20 @@ try `-projection-render-scale 0.85` and check legibility from the audience posit
 This renders fewer pixels internally while keeping the display output mode.
 Adjust framing with **ProjectionSettings → Field Of View**, then rebuild.
 Press **T** once after launch to enter Present.
+
+## Portfolio web deployment
+
+Pushes to `main` build `MainScene` for WebGL, replace the `portfolio-web.zip`
+asset on the `portfolio-web` release, and start the PersonalWebsite deployment.
+That workflow downloads the current player files and deploys them with the
+portfolio page through its existing S3 and CloudFront connection.
+
+Configure these GitHub Actions secrets in TimeTravelProjection to enable the build:
+
+- `UNITY_EMAIL`, `UNITY_PASSWORD`, and either `UNITY_LICENSE` for Unity Personal or
+  `UNITY_SERIAL` for Unity Pro. See [GameCI activation](https://game.ci/docs/github/activation/).
+- `PORTFOLIO_DEPLOY_TOKEN`, a fine-grained GitHub token restricted to
+  PersonalWebsite with **Actions: Read and write**, for triggering its workflow.
+  AWS credentials stay in PersonalWebsite.
+
+To retry, run **Publish Unity Portfolio Demo** from the Actions tab on `main`.
