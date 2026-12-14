@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 internal sealed class TimeTravelTransition : MonoBehaviour
 {
@@ -18,6 +20,12 @@ internal sealed class TimeTravelTransition : MonoBehaviour
     private float originalFieldOfView;
     private Vector3 pulledBackPosition;
     private Quaternion pulledBackRotation;
+    private UniversalAdditionalCameraData cameraData;
+    private bool originalPostProcessing;
+    private LayerMask originalVolumeMask;
+    private Volume blurVolume;
+    private VolumeProfile blurProfile;
+    private DepthOfField blur;
 
     public bool IsPlaying => animation != null;
 
@@ -34,6 +42,7 @@ internal sealed class TimeTravelTransition : MonoBehaviour
         originalPosition = view.localPosition;
         originalRotation = view.localRotation;
         originalFieldOfView = camera.fieldOfView;
+        PrepareBlur(camera);
 
         Vector3 forward = Vector3.ProjectOnPlane(view.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < 0.01f)
@@ -71,6 +80,24 @@ internal sealed class TimeTravelTransition : MonoBehaviour
 
     private void RestoreView()
     {
+        if (blurVolume != null)
+        {
+            blurVolume.enabled = false;
+            Destroy(blurVolume);
+            Destroy(blur);
+            Destroy(blurProfile);
+            blurVolume = null;
+            blur = null;
+            blurProfile = null;
+        }
+
+        if (cameraData != null)
+        {
+            cameraData.renderPostProcessing = originalPostProcessing;
+            cameraData.volumeLayerMask = originalVolumeMask;
+            cameraData = null;
+        }
+
         if (viewCamera != null)
         {
             viewCamera.transform.SetLocalPositionAndRotation(originalPosition, originalRotation);
@@ -83,6 +110,28 @@ internal sealed class TimeTravelTransition : MonoBehaviour
             playerControls.ViewTransitionActive = false;
         }
         playerControls = null;
+    }
+
+    private void PrepareBlur(Camera camera)
+    {
+        VolumeProfile profile = Resources.Load<VolumeProfile>("TimeTravelBlur");
+        if (profile == null || !camera.TryGetComponent(out cameraData))
+        {
+            return;
+        }
+
+        originalPostProcessing = cameraData.renderPostProcessing;
+        originalVolumeMask = cameraData.volumeLayerMask;
+        cameraData.renderPostProcessing = true;
+        cameraData.volumeLayerMask = originalVolumeMask.value | (1 << gameObject.layer);
+
+        blurVolume = gameObject.AddComponent<Volume>();
+        blurVolume.enabled = false;
+        blurVolume.isGlobal = true;
+        blurVolume.priority = 1000f;
+        blurVolume.sharedProfile = profile;
+        blurProfile = blurVolume.profile;
+        blurProfile.TryGet(out blur);
     }
 
     private IEnumerator Animate(Action switchWorld)
@@ -120,6 +169,15 @@ internal sealed class TimeTravelTransition : MonoBehaviour
             Quaternion.Slerp(originalRotation, pulledBackRotation, amount));
         viewCamera.fieldOfView = Mathf.Lerp(originalFieldOfView,
             Mathf.Min(originalFieldOfView + 12f, 150f), amount);
+
+        if (blur != null)
+        {
+            // Bring the blurred range toward the camera at the timeline swap.
+            float start = Mathf.Lerp(100f, 0f, amount);
+            blur.gaussianStart.Override(start);
+            blur.gaussianEnd.Override(start + Mathf.Lerp(35f, 0.3f, amount));
+            blurVolume.enabled = amount > 0f;
+        }
     }
 
     private void OnDisable()

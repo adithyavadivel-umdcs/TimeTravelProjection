@@ -55,16 +55,25 @@ public class TimeTravelManager : MonoBehaviour
         }
     }
 
-    // Unity calls Update once every frame. Check whether T was pressed this frame.
     private void Update()
     {
-        if (Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame)
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null)
         {
-            SwitchToNextTimeline();
+            return;
+        }
+
+        if (keyboard.rKey.wasPressedThisFrame)
+        {
+            Travel(-1);
+        }
+        else if (keyboard.tKey.wasPressedThisFrame)
+        {
+            Travel(keyboard.shiftKey.isPressed ? -1 : 1);
         }
     }
 
-    private void SwitchToNextTimeline()
+    private void Travel(int direction)
     {
         Camera camera = Camera.main;
         if ((transition != null && transition.IsPlaying) || !ValidateConfiguration(camera))
@@ -73,7 +82,7 @@ public class TimeTravelManager : MonoBehaviour
         }
 
         int currentIndex = FindTimelineIndex(CurrentTimeline);
-        int nextIndex = (currentIndex + 1) % timelines.Length;
+        int nextIndex = (currentIndex + direction + timelines.Length) % timelines.Length;
         if (transition == null)
         {
             transition = gameObject.AddComponent<TimeTravelTransition>();

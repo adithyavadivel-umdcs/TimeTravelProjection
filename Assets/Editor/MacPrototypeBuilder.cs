@@ -41,7 +41,7 @@ public static class MacPrototypeBuilder
             return;
         }
 
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
         {
             return;
         }
@@ -72,16 +72,29 @@ public static class MacPrototypeBuilder
         options.options = buildOptions;
 
         Debug.Log($"macOS build: Building {scenePath}. Output: {options.locationPathName}");
-        BuildReport report = BuildPipeline.BuildPlayer(options);
+        bool showSplash = PlayerSettings.SplashScreen.show;
+        BuildReport report;
+        try
+        {
+            if (buildOptions == BuildOptions.None)
+                PlayerSettings.SplashScreen.show = false;
+
+            report = BuildPipeline.BuildPlayer(options);
+        }
+        finally
+        {
+            PlayerSettings.SplashScreen.show = showSplash;
+        }
 
         if (report.summary.result == BuildResult.Succeeded)
         {
             Debug.Log("macOS build succeeded. Open " + options.locationPathName + " to test.");
-            EditorUtility.RevealInFinder(options.locationPathName);
+            if (!Application.isBatchMode)
+                EditorUtility.RevealInFinder(options.locationPathName);
         }
         else
         {
-            Debug.LogError("macOS build failed: " + report.summary.result +
+            throw new BuildFailedException("macOS build failed: " + report.summary.result +
                 ". Errors: " + report.summary.totalErrors + ". Check the Console for details.");
         }
 #endif
