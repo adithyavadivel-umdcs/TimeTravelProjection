@@ -3,6 +3,11 @@ name: Publish Unity Portfolio Demo
 on:
   push:
     branches: [main]
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/portfolio-web.yml'
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +38,14 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+
+      - name: Cache Unity imports and WebGL build data
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: unity-library-${{ runner.os }}-${{ runner.arch }}-webgl-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/**') }}-${{ hashFiles('Assets/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            unity-library-${{ runner.os }}-${{ runner.arch }}-webgl-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/**') }}-
 
       - name: Build the Unity WebGL player
         uses: game-ci/unity-builder@v4

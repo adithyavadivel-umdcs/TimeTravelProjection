@@ -74,8 +74,11 @@ Press **T** once after launch to enter Present.
 
 ## Portfolio web deployment
 
-Pushes to `main` build `MainScene` for WebGL, replace the `portfolio-web.zip`
-asset on the `portfolio-web` release, and start the PersonalWebsite deployment.
+Pushes to `main` that change Unity assets, packages, project settings, or the
+workflow build `MainScene` for WebGL, replace the `portfolio-web.zip` asset on
+the `portfolio-web` release, and start the PersonalWebsite deployment.
+Documentation-only pushes skip the build. The first successful build saves a
+Unity cache that later builds can reuse for the same editor and packages.
 That workflow downloads the current player files and deploys them with the
 portfolio page through its existing S3 and CloudFront connection.
 
